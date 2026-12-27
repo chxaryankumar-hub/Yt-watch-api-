@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070913" />
+  <title>CHX Music — Liquid Glass</title>
+  <style>
+    :root {
+      --bg-deep: #060811;
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --glass-highlight: rgba(255, 255, 255, 0.55);
+      --accent-1: #5ce1e6;
+      --accent-2: #8c52ff;
+      --accent-3: #ff5ca8;
+      --text-main: #f7f9ff;
+      --text-muted: rgba(235, 241, 255, 0.68);
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .ambient-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 18% 12%, #18234a 0%, #060811 66%);
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.58;
+      animation: floatOrb 14s ease-in-out infinite alternate;
+    }
+
+    .orb-1 { width: 280px; height: 280px; top: -60px; left: -50px; background: radial-gradient(circle, var(--accent-2), transparent 70%); }
+    .orb-2 { width: 310px; height: 310px; bottom: 80px; right: -70px; background: radial-gradient(circle, var(--accent-1), transparent 70%); animation-delay: -5s; }
+    .orb-3 { width: 220px; height: 220px; top: 42%; left: 25%; background: radial-gradient(circle, var(--accent-3), transparent 70%); opacity: 0.34; animation-delay: -9s; }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(26px, -30px) scale(1.12); }
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .liquid-card {
+      position: relative;
+      background: linear-gradient(145deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45), inset 0 1px 1px var(--glass-highlight);
+    }
+
+    .topbar {
+      padding: 16px 18px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-drop {
+      width: 36px; height: 36px; border-radius: 13px; display: grid; place-items: center;
+      background: linear-gradient(135deg, rgba(92,225,230,0.45), rgba(140,82,255,0.55));
+      border: 1px solid rgba(255,255,255,0.45);
+      font-weight: 800; font-size: 14px;
+    }
+    .brand-title { font-size: 19px; font-weight: 700; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+    .api-pill {
+      padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; gap: 6px; color: #b8ffea;
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #38f2af; box-shadow: 0 0 10px #38f2af; }
+    .status-dot.err { background: #ff6b8b; box-shadow: 0 0 10px #ff6b8b; }
+
+    .views-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 16px 195px;
+    }
+    .views-container::-webkit-scrollbar { display: none; }
+
+    .view-section { display: none; animation: fadeSlide 0.28s ease; }
+    .view-section.active { display: block; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-label {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 14px 2px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Spotify-style Square Liquid Glass Grid */
+    .square-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .square-card {
+      border-radius: 22px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .square-card:active { transform: scale(0.96); }
+    .square-card.selected,
+    .square-card.playing {
+      border-color: rgba(92,225,230,0.85);
+      background: linear-gradient(145deg, rgba(92,225,230,0.18), rgba(140,82,255,0.14));
+    }
+
+    .square-art-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: linear-gradient(135deg, rgba(92,225,230,0.25), rgba(140,82,255,0.28));
+    }
+
+    .square-art-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .square-badge {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(6, 8, 17, 0.65);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    .square-play {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      background: rgba(92,225,230,0.35);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.5);
+    }
+
+    .square-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .square-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Search */
+    .search-box {
+      border-radius: 22px; padding: 6px 8px 6px 16px;
+      display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+    }
+    .search-box input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text-main); font-size: 15px; user-select: text;
+    }
+    .search-btn {
+      padding: 10px 16px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.35);
+      background: linear-gradient(135deg, rgba(92,225,230,0.42), rgba(140,82,255,0.52));
+      color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+
+    .error-banner {
+      border-radius: 18px; padding: 12px 14px; margin-bottom: 12px;
+      font-size: 12px; color: #ffd1dc; border-color: rgba(255,107,139,0.55);
+      display: none;
+    }
+    .error-banner.show { display: block; }
+
+    /* Auth / Profile */
+    .profile-card { border-radius: 26px; padding: 20px; margin-bottom: 14px; }
+    .auth-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 5px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      margin-bottom: 14px;
+    }
+    .auth-tab {
+      padding: 10px;
+      border-radius: 14px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .auth-tab.active {
+      background: linear-gradient(135deg, rgba(92,225,230,0.36), rgba(140,82,255,0.48));
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.38);
+    }
+    .auth-form { display: none; }
+    .auth-form.active { display: block; }
+    .input-glass {
+      width: 100%; padding: 12px 14px; border-radius: 16px; margin-top: 10px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; font-size: 14px; outline: none; user-select: text;
+    }
+    .primary-glass-btn {
+      width: 100%; padding: 13px; margin-top: 12px; border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.4);
+      background: linear-gradient(135deg, rgba(92,225,230,0.45), rgba(140,82,255,0.6));
+      color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+
+    /* Mini Player */
+    .mini-player {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(86px + var(--safe-bottom));
+      width: calc(100% - 28px); max-width: 452px;
+      border-radius: 24px; padding: 10px 12px; z-index: 20;
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .mini-player.visible { display: flex; }
+    .mini-top { display: flex; align-items: center; gap: 10px; }
+    .mini-art { width: 44px; height: 44px; border-radius: 13px; object-fit: cover; }
+    .mini-info { flex: 1; min-width: 0; }
+    .mini-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mini-status { font-size: 11px; color: #9df7e5; }
+    .ctrl-btn {
+      width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(255,255,255,0.14); color: #fff; display: grid; place-items: center; cursor: pointer;
+    }
+    .embed-box { width: 100%; height: 0; overflow: hidden; border-radius: 14px; transition: height 0.3s ease; }
+    .embed-box.expanded { height: 155px; }
+    .embed-box iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; }
+
+    /* Draggable Water-Droplet Liquid Glass Dock */
+    .liquid-dock-wrap {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(12px + var(--safe-bottom));
+      width: calc(100% - 32px); max-width: 420px; z-index: 30;
+    }
+    .liquid-dock {
+      position: relative; height: 68px; border-radius: 34px; padding: 6px;
+      display: grid; grid-template-columns: repeat(3, 1fr); align-items: center;
+      background: linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.06) 100%);
+      backdrop-filter: blur(32px) saturate(210%);
+      -webkit-backdrop-filter: blur(32px) saturate(210%);
+      border: 1px solid rgba(255,255,255,0.32);
+      box-shadow: 0 20px 45px rgba(0,0,0,0.6), inset 0 1.5px 1.5px rgba(255,255,255,0.65);
+      touch-action: none;
+    }
+    .water-droplet {
+      position: absolute; top: 6px; left: 6px; height: 54px; width: calc((100% - 12px) / 3);
+      border-radius: 28px; pointer-events: none;
+      background: radial-gradient(circle at 30% 22%, rgba(255,255,255,0.55), rgba(255,255,255,0.14) 55%, rgba(92,225,230,0.24) 100%);
+      border: 1px solid rgba(255,255,255,0.58);
+      transition: transform 0.42s cubic-bezier(0.22, 1.35, 0.36, 1), border-radius 0.25s ease;
+    }
+    .water-droplet.dragging { transition: none; border-radius: 32px 24px 32px 24px; }
+    .nav-item {
+      position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px;
+      color: rgba(255,255,255,0.65); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .nav-item svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .nav-item.active { color: #fff; }
+    .loader { grid-column: 1 / -1; text-align: center; padding: 22px; color: var(--text-muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="ambient-canvas">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-drop">CHX</div>
+        <div>
+          <div class="brand-title">CHX Music</div>
+          <div class="brand-sub">Spotify Liquid Glass</div>
+        </div>
+      </div>
+      <div class="liquid-card api-pill" id="apiBadge">
+        <span class="status-dot" id="apiDot"></span>
+        <span id="apiText">Checking...</span>
+      </div>
+    </header>
+
+    <main class="views-container">
+      <div class="liquid-card error-banner" id="errorBanner"></div>
+
+      <!-- HOME VIEW -->
+      <section class="view-section active" id="view-home">
+        <div class="section-label">
+          <span>Categories</span>
+          <span style="font-size:11px;color:var(--text-muted);">Square Mixes</span>
+        </div>
+        <div class="square-grid" id="categoryGrid"></div>
+
+        <div class="section-label">
+          <span id="homeShelfTitle">Trending Songs</span>
+          <button class="search-btn" style="padding:5px 11px;font-size:11px;" onclick="loadShelf(currentShelfQuery, currentShelfTitle)">Retry</button>
+        </div>
+        <div class="square-grid" id="homeList">
+          <div class="loader">गाने लोड हो रहे हैं...</div>
+        </div>
+      </section>
+
+      <!-- SEARCH VIEW -->
+      <section class="view-section" id="view-search">
+        <div class="liquid-card search-box">
+          <input type="text" id="searchInput" placeholder="Punjabi, Arijit, Bhajan या कोई गाना..." />
+          <button class="search-btn" onclick="runSearch()">Search</button>
+        </div>
+        <div class="section-label">
+          <span id="searchHeading">Search Results</span>
+          <span style="font-size:11px;color:var(--text-muted);" id="searchCount"></span>
+        </div>
+        <div class="square-grid" id="searchList">
+          <div class="loader">ऊपर गाने का नाम लिखकर Search दबाएँ</div>
+        </div>
+      </section>
+
+      <!-- PROFILE / LOGIN / SIGNUP VIEW -->
+      <section class="view-section" id="view-profile">
+        <div class="liquid-card profile-card">
+          <div style="text-align:center;margin-bottom:14px;">
+            <h3 id="profileName">CHX Listener</h3>
+            <p style="font-size:12px;color:var(--text-muted);margin-top:4px;" id="profileEmail">Guest Mode</p>
+          </div>
+
+          <div class="auth-switch">
+            <button class="auth-tab active" id="tabLoginBtn" onclick="switchAuthTab('login')">Login</button>
+            <button class="auth-tab" id="tabSignupBtn" onclick="switchAuthTab('signup')">Sign Up</button>
+          </div>
+
+          <!-- Login Screen -->
+          <div class="auth-form active" id="form-login">
+            <input class="input-glass" type="email" id="loginEmail" value="chxfirebase@gmail.com" placeholder="Email" />
+            <input class="input-glass" type="password" id="loginPass" value="CHXARYAN" placeholder="Password" />
+            <button class="primary-glass-btn" onclick="doLogin()">Log In</button>
+          </div>
+
+          <!-- Sign Up Screen -->
+          <div class="auth-form" id="form-signup">
+            <input class="input-glass" type="text" id="signupName" placeholder="Full Name" />
+            <input class="input-glass" type="email" id="signupEmail" placeholder="Email Address" />
+            <input class="input-glass" type="password" id="signupPass" placeholder="Create Password" />
+            <button class="primary-glass-btn" onclick="doSignup()">Create Account</button>
+          </div>
+
+          <p id="authMsg" style="font-size:12px;margin-top:12px;text-align:center;color:#9df7e5;"></p>
+        </div>
+
+        <div class="liquid-card square-card" style="cursor:default;">
+          <div style="font-size:12px;font-weight:700;">Connected Backend</div>
+          <div style="font-size:11px;color:var(--text-muted);word-break:break-all;" id="backendUrlText"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Mini Player -->
+    <div class="liquid-card mini-player" id="miniPlayer">
+      <div class="mini-top">
+        <img class="mini-art" id="miniArt" src="" alt="" />
+        <div class="mini-info">
+          <div class="mini-title" id="miniTitle">Select a song</div>
+          <div class="mini-status" id="miniStatus">Ready</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="ctrl-btn" onclick="toggleEmbed()">TV</button>
+          <button class="ctrl-btn" id="playPauseBtn" onclick="togglePlayPause()">❚❚</button>
+        </div>
+      </div>
+      <div class="embed-box" id="embedBox"></div>
+      <audio id="audioEl" preload="none"></audio>
+    </div>
+
+    <!-- Draggable Liquid Glass Bottom Dock -->
+    <nav class="liquid-dock-wrap">
+      <div class="liquid-dock" id="liquidDock">
+        <div class="water-droplet" id="waterDroplet"></div>
+        <div class="nav-item active" data-index="0">
+          <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+          <span>Home</span>
+        </div>
+        <div class="nav-item" data-index="1">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Search</span>
+        </div>
+        <div class="nav-item" data-index="2">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.8-4 14.2-4 16 0"/></svg>
+          <span>Profile</span>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    // Same-origin first (works automatically when main.py & index.html are in one Vercel project)
+    const API_BASE = window.location.origin.startsWith("http")
+      ? window.location.origin
+      : "https://yt-watch-api-git-main-chxaryankumar-hubs-projects.vercel.app";
+
+    document.getElementById("backendUrlText").textContent = API_BASE;
+
+    const CATEGORIES = [
+      { title: "Punjabi Hits", sub: "Diljit, AP, Sidhu", query: "Punjabi Trending Songs", badge: "PUNJABI", grad: "linear-gradient(135deg,#ff5ca8,#8c52ff)" },
+      { title: "Arijit Singh Hits", sub: "Romantic & Soulful", query: "Arijit Singh Hits Songs", badge: "ARIJIT", grad: "linear-gradient(135deg,#5ce1e6,#3b82f6)" },
+      { title: "Trending Now", sub: "Top Charts India", query: "Trending Songs India", badge: "TOP 50", grad: "linear-gradient(135deg,#8c52ff,#5ce1e6)" },
+      { title: "Bhakti & Devotional", sub: "Hanuman Chalisa & Shiv", query: "Hanuman Chalisa", badge: "BHAKTI", grad: "linear-gradient(135deg,#ffb347,#ff5ca8)" },
+      { title: "Hindi Lofi", sub: "Late Night Chill", query: "Hindi Lofi Songs", badge: "LOFI", grad: "linear-gradient(135deg,#38f2af,#2563eb)" },
+      { title: "Bollywood Party", sub: "Dance & Bass", query: "Bollywood Dance Songs", badge: "PARTY", grad: "linear-gradient(135deg,#ec4899,#f97316)" }
+    ];
+
+    let currentShelfQuery = CATEGORIES[2].query;
+    let currentShelfTitle = CATEGORIES[2].title;
+    let activeTabIndex = 0;
+    let currentTrack = null;
+    let isPlaying = false;
+    let usingIframeFallback = false;
+
+    const dock = document.getElementById("liquidDock");
+    const droplet = document.getElementById("waterDroplet");
+    const navItems = Array.from(document.querySelectorAll(".nav-item"));
+    const audioEl = document.getElementById("audioEl");
+    const embedBox = document.getElementById("embedBox");
+    const errorBanner = document.getElementById("errorBanner");
+
+    function renderCategories() {
+      const grid = document.getElementById("categoryGrid");
+      grid.innerHTML = "";
+      CATEGORIES.forEach((cat, i) => {
+        const card = document.createElement("div");
+        card.className = "liquid-card square-card" + (i === 2 ? " selected" : "");
+        card.innerHTML = `
+          <div class="square-art-wrap" style="background:${cat.grad};display:grid;place-items:center;">
+            <span style="font-size:20px;font-weight:800;letter-spacing:1px;text-shadow:0 4px 16px rgba(0,0,0,0.45);">${cat.badge}</span>
+            <span class="square-badge">MIX</span>
+          </div>
+          <div class="square-title">${escapeHtml(cat.title)}</div>
+          <div class="square-sub">${escapeHtml(cat.sub)}</div>
+        `;
+        card.addEventListener("click", () => {
+          document.querySelectorAll("#categoryGrid .square-card").forEach((c) => c.classList.remove("selected"));
+          card.classList.add("selected");
+          loadShelf(cat.query, cat.title);
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    // Draggable Water-Droplet Dock
+    let isDragging = false, startX = 0;
+    function getSlotWidth() { return (dock.clientWidth - 12) / 3; }
+    function setTab(index, animate = true) {
+      activeTabIndex = Math.max(0, Math.min(2, index));
+      if (animate) droplet.classList.remove("dragging");
+      droplet.style.transform = `translateX(${activeTabIndex * getSlotWidth()}px)`;
+      navItems.forEach((el, i) => el.classList.toggle("active", i === activeTabIndex));
+      ["home", "search", "profile"].forEach((name, i) => {
+        document.getElementById(`view-${name}`).classList.toggle("active", i === activeTabIndex);
+      });
+    }
+    dock.addEventListener("pointerdown", (e) => { isDragging = true; startX = e.clientX; droplet.classList.add("dragging"); dock.setPointerCapture(e.pointerId); });
+    dock.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const slotW = getSlotWidth();
+      const clampedX = Math.max(0, Math.min(slotW * 2, activeTabIndex * slotW + (e.clientX - startX)));
+      droplet.style.transform = `translateX(${clampedX}px) scale(1.08, 0.94)`;
+    });
+    dock.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      const slotW = getSlotWidth();
+      const delta = e.clientX - startX;
+      if (Math.abs(delta) < 8) {
+        const rect = dock.getBoundingClientRect();
+        setTab(Math.floor((e.clientX - rect.left - 6) / slotW), true);
+      } else {
+        setTab(Math.round((activeTabIndex * slotW + delta) / slotW), true);
+      }
+    });
+    window.addEventListener("resize", () => setTab(activeTabIndex, false));
+
+    function showFetchError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.classList.add("show");
+      document.getElementById("apiDot").classList.add("err");
+      document.getElementById("apiText").textContent = "API Error";
+    }
+
+    function clearFetchError() {
+      errorBanner.classList.remove("show");
+      document.getElementById("apiDot").classList.remove("err");
+      document.getElementById("apiText").textContent = "API Live";
+    }
+
+    async function loadShelf(query, title) {
+      currentShelfQuery = query;
+      currentShelfTitle = title;
+      document.getElementById("homeShelfTitle").textContent = title;
+      await fetchSongs(query, "homeList", null);
+    }
+
+    async function fetchSongs(query, listId, countId) {
+      const listEl = document.getElementById(listId);
+      listEl.innerHTML = `<div class="loader">"${escapeHtml(query)}" लोड हो रहा है...</div>`;
+      const endpoint = `${API_BASE}/search?q=${encodeURIComponent(query)}&max_results=12`;
+
+      try {
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        if (!res.ok) {
+          showFetchError(`HTTP ${res.status}: ${data.error || "Search failed"}`);
+          listEl.innerHTML = `<div class="loader">API Error ${res.status}</div>`;
+          return;
+        }
+        clearFetchError();
+        const items = data.items || [];
+        if (countId) document.getElementById(countId).textContent = `${items.length} songs`;
+        renderSquareSongs(items, listEl);
+      } catch (err) {
+        showFetchError(`Failed to fetch (${endpoint}) — ${err.message}. Check that main.py & index.html are deployed together.`);
+        listEl.innerHTML = `<div class="loader">कनेक्शन फेल हुआ।</div>`;
+      }
+    }
+
+    function renderSquareSongs(items, listEl) {
+      if (!items.length) {
+        listEl.innerHTML = `<div class="loader">कोई गाना नहीं मिला।</div>`;
+        return;
+      }
+      listEl.innerHTML = "";
+      items.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "liquid-card square-card";
+        card.dataset.vid = item.id;
+        card.innerHTML = `
+          <div class="square-art-wrap">
+            <img src="${item.art}" alt="" loading="lazy" />
+            <div class="square-play">▶</div>
+          </div>
+          <div class="square-title">${escapeHtml(item.title)}</div>
+          <div class="square-sub">${escapeHtml(item.artist || "YouTube")}</div>
+        `;
+        card.addEventListener("click", () => playTrack(item));
+        listEl.appendChild(card);
+      });
+    }
+
+    function runSearch() {
+      const q = document.getElementById("searchInput").value.trim();
+      if (!q) return;
+      document.getElementById("searchHeading").textContent = `"${q}" Results`;
+      fetchSongs(q, "searchList", "searchCount");
+    }
+
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runSearch();
+    });
+
+    async function playTrack(track) {
+      currentTrack = track;
+      const mini = document.getElementById("miniPlayer");
+      const statusEl = document.getElementById("miniStatus");
+      mini.classList.add("visible");
+      document.getElementById("miniArt").src = track.art;
+      document.getElementById("miniTitle").textContent = track.title;
+      statusEl.textContent = "Loading stream...";
+
+      document.querySelectorAll(".square-card[data-vid]").forEach((c) => {
+        c.classList.toggle("playing", c.dataset.vid === track.id);
+      });
+
+      audioEl.pause();
+      audioEl.src = "";
+      embedBox.innerHTML = "";
+      embedBox.classList.remove("expanded");
+      usingIframeFallback = false;
+
+      try {
+        const res = await fetch(`${API_BASE}/stream?video_id=${encodeURIComponent(track.id)}`);
+        const data = await res.json();
+        if (res.ok && data.stream_url) {
+          audioEl.src = data.stream_url;
+          await audioEl.play();
+          isPlaying = true;
+          document.getElementById("playPauseBtn").textContent = "❚❚";
+          statusEl.textContent = "Direct Audio Streaming";
+          return;
+        }
+      } catch (_) {}
+
+      usingIframeFallback = true;
+      isPlaying = true;
+      document.getElementById("playPauseBtn").textContent = "❚❚";
+      statusEl.textContent = "Playing via Smart Player";
+      embedBox.classList.add("expanded");
+      embedBox.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(track.id)}?autoplay=1&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+    }
+
+    function togglePlayPause() {
+      if (!currentTrack) return;
+      const btn = document.getElementById("playPauseBtn");
+      if (!usingIframeFallback && audioEl.src) {
+        if (audioEl.paused) { audioEl.play(); btn.textContent = "❚❚"; }
+        else { audioEl.pause(); btn.textContent = "▶"; }
+      } else {
+        if (isPlaying) {
+          embedBox.innerHTML = "";
+          embedBox.classList.remove("expanded");
+          isPlaying = false;
+          btn.textContent = "▶";
+          document.getElementById("miniStatus").textContent = "Paused";
+        } else {
+          playTrack(currentTrack);
+        }
+      }
+    }
+
+    function toggleEmbed() { embedBox.classList.toggle("expanded"); }
+
+    function switchAuthTab(mode) {
+      const isLogin = mode === "login";
+      document.getElementById("tabLoginBtn").classList.toggle("active", isLogin);
+      document.getElementById("tabSignupBtn").classList.toggle("active", !isLogin);
+      document.getElementById("form-login").classList.toggle("active", isLogin);
+      document.getElementById("form-signup").classList.toggle("active", !isLogin);
+      document.getElementById("authMsg").textContent = "";
+    }
+
+    async function doLogin() {
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPass").value.trim();
+      const msgEl = document.getElementById("authMsg");
+      msgEl.textContent = "Logging in...";
+      try {
+        const res = await fetch(`${API_BASE}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          msgEl.textContent = "Login Success!";
+          document.getElementById("profileName").textContent = email.split("@")[0].toUpperCase();
+          document.getElementById("profileEmail").textContent = `${email} • Verified`;
+        } else {
+          msgEl.textContent = data.error || "Invalid credentials";
+        }
+      } catch (e) {
+        msgEl.textContent = "Failed to fetch: " + e.message;
+      }
+    }
+
+    function doSignup() {
+      const name = document.getElementById("signupName").value.trim();
+      const email = document.getElementById("signupEmail").value.trim();
+      const pass = document.getElementById("signupPass").value.trim();
+      const msgEl = document.getElementById("authMsg");
+      if (!name || !email || !pass) {
+        msgEl.textContent = "कृपया Name, Email और Password भरें।";
+        return;
+      }
+      localStorage.setItem("chx_user", JSON.stringify({ name, email }));
+      document.getElementById("profileName").textContent = name;
+      document.getElementById("profileEmail").textContent = `${email} • Account Ready`;
+      msgEl.textContent = "Account created locally! अब Login टैब से भी टेस्ट कर सकते हैं।";
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    renderCategories();
+    loadShelf(currentShelfQuery, currentShelfTitle);
+  </script>
+</body>
+</html>
