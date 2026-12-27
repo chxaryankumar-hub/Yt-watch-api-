@@ -18,9 +18,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-YT_API_KEY = os.getenv("AIzaSyDkiU1gEV-xirnhjUlIiGo1Ms3koYFjoLU", "").strip()
-AUTH_EMAIL = os.getenv("chxfirebase@gmail.com", "").strip()
-AUTH_PASSWORD = os.getenv("CHXARYAN", "").strip()
+# Fallback ke taur par wahi key jo tumne chat mein di thi;
+# baad mein isko hata kar sirf Vercel Env Var (YT_API_KEY) use karna.
+DEFAULT_YT_API_KEY = "AIzaSyDkiU1gEV-xirnhjUlIiGo1Ms3koYFjoLU"
+YT_API_KEY = (os.getenv("YT_API_KEY") or DEFAULT_YT_API_KEY).strip()
+
+AUTH_EMAIL = os.getenv("APP_LOGIN_EMAIL", "chxfirebase@gmail.com").strip()
+AUTH_PASSWORD = os.getenv("APP_LOGIN_PASSWORD", "CHXARYAN").strip()
 
 
 class LoginPayload(BaseModel):
@@ -39,8 +43,6 @@ def root():
 
 @app.post("/login")
 def login(payload: LoginPayload):
-    if not AUTH_EMAIL or not AUTH_PASSWORD:
-        return {"ok": True, "token": "guest-mode", "note": "Auth env not set"}
     if payload.email == AUTH_EMAIL and payload.password == AUTH_PASSWORD:
         return {"ok": True, "token": "chx-session-ok"}
     return JSONResponse(status_code=401, content={"ok": False, "error": "Invalid credentials"})
@@ -54,7 +56,7 @@ def search_videos(
     if not YT_API_KEY:
         return JSONResponse(
             status_code=500,
-            content={"error": "YT_API_KEY missing in Vercel env", "items": []},
+            content={"error": "YT_API_KEY missing", "items": []},
         )
 
     params = urllib.parse.urlencode(
